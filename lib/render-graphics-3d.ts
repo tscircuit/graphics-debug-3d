@@ -1,9 +1,11 @@
-import { encodePNG, hexToRgb, renderDrawCalls } from "poppygl"
+import { hexToRgb, renderDrawCalls } from "poppygl"
 import { resolveGraphicsCamera3d } from "./resolve-graphics-camera-3d"
 import { getGraphicsBounds3d } from "./get-graphics-bounds-3d"
 import { graphicsToDrawCalls } from "./graphics-to-draw-calls"
 import { validateGraphics3d } from "./validate-graphics-3d"
 import type { GraphicsObject3d, RenderGraphics3dOptions } from "./types"
+
+export { renderGraphics3dToPng } from "./render-graphics-3d-to-png"
 
 /** Deterministic PoppyGL rasterization; no browser or WebGL context required. */
 export function renderGraphics3d(
@@ -39,13 +41,18 @@ export function renderGraphics3d(
       model: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
       material: { baseColorFactor: [0, 0, 0, 0], baseColorTexture: null },
     })
+  const offsetX = camera.target[0] - camera.position[0]
+  const offsetY = camera.target[1] - camera.position[1]
+  const offsetZ = camera.target[2] - camera.position[2]
+  const cameraUp =
+    Math.hypot(offsetX, offsetY) <= Math.abs(offsetZ) * 1e-6 ? "y+" : "z+"
   return renderDrawCalls(draws, {
     width,
     height,
     supersampling,
     camPos: camera.position,
     lookAt: camera.target,
-    up: "z+",
+    up: cameraUp,
     fov: 45,
     cull: false,
     gamma: false,
@@ -57,7 +64,7 @@ export function renderGraphics3d(
     lineWidth: 1.6,
     explosionLines: (graphics.lines ?? []).map((line) => ({
       ...line,
-      color: hexToRgb(line.color ?? "#64748b")!,
+      color: hexToRgb(line.color ?? "#64748b") ?? [100, 116, 139],
       dashed: line.dashed ?? false,
     })),
     debugPoints: (graphics.labels ?? []).map((label) => ({
@@ -72,11 +79,4 @@ export function renderGraphics3d(
     debugPointColor: [70, 80, 95],
     debugLabelColor: [30, 41, 59],
   })
-}
-
-export function renderGraphics3dToPng(
-  graphics: GraphicsObject3d,
-  options: RenderGraphics3dOptions = {},
-): Promise<Uint8Array> {
-  return encodePNG(renderGraphics3d(graphics, options).bitmap)
 }
